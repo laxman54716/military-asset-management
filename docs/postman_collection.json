@@ -1,0 +1,118 @@
+{
+  "info": {
+    "name": "Military Asset Management System API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "End-to-end API collection for AssetCommand (Auth, Dashboard, Bases, Equipment, Inventory, Purchases, Transfers, Assignments, Expenditures, Audit Logs, Users)"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8081/api" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login (Admin)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@assetmanager.demo\",\n  \"password\": \"Demo@1234\"\n}" },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Auth - Current User",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/auth/me"
+      }
+    },
+    {
+      "name": "Dashboard - Summary",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/dashboard/summary"
+      }
+    },
+    {
+      "name": "Dashboard - Net Movement Breakdown",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/dashboard/movements"
+      }
+    },
+    {
+      "name": "Inventory - Balances",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/inventory/balances"
+      }
+    },
+    {
+      "name": "Purchases - Create",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"baseId\": 1,\n  \"equipmentTypeId\": 1,\n  \"quantity\": 5,\n  \"purchaseDate\": \"2026-12-21\",\n  \"supplierName\": \"Apex Fleet Systems\",\n  \"remarks\": \"Postman test purchase\"\n}" },
+        "url": "{{baseUrl}}/purchases"
+      }
+    },
+    {
+      "name": "Transfers - Initiate",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"sourceBaseId\": 1,\n  \"destinationBaseId\": 2,\n  \"equipmentTypeId\": 2,\n  \"quantity\": 3,\n  \"remarks\": \"Inter-base radio rebalance\"\n}" },
+        "url": "{{baseUrl}}/transfers"
+      }
+    },
+    {
+      "name": "Assignments - Create",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"baseId\": 1,\n  \"equipmentTypeId\": 2,\n  \"personnelName\": \"Lt. A. Singh\",\n  \"quantity\": 2,\n  \"assignmentDate\": \"2026-12-21\"\n}" },
+        "url": "{{baseUrl}}/assignments"
+      }
+    },
+    {
+      "name": "Expenditures - Record",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"baseId\": 1,\n  \"equipmentTypeId\": 5,\n  \"quantity\": 5,\n  \"expenditureDate\": \"2026-12-21\",\n  \"reason\": \"Quarterly training drill\"\n}" },
+        "url": "{{baseUrl}}/expenditures"
+      }
+    },
+    {
+      "name": "Audit Logs - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/audit-logs"
+      }
+    },
+    {
+      "name": "Users - List (Admin)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/users"
+      }
+    }
+  ]
+}
