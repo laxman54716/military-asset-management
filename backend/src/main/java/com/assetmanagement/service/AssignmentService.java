@@ -93,6 +93,13 @@ public class AssignmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found"));
         accessControlService.assertBaseAccess(currentUser, assignment.getBase().getId());
 
+        if (assignment.getStatus() == AssignmentStatus.RETURNED) {
+            throw new BadRequestException("Returned assignments cannot be modified.");
+        }
+        if (req.getReturnDate() != null && req.getReturnDate().isBefore(assignment.getAssignmentDate())) {
+            throw new BadRequestException("Return date cannot be earlier than assignment date.");
+        }
+
         String oldVal = "{\"status\":\"" + assignment.getStatus() + "\",\"returnDate\":\"" + assignment.getReturnDate() + "\"}";
 
         if (req.getStatus() != null) {
@@ -131,6 +138,9 @@ public class AssignmentService {
             AssignmentStatus status,
             Pageable pageable
     ) {
+        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.BASE_COMMANDER) {
+            throw new ForbiddenOperationException("Only Administrators or Base Commanders can view assignments.");
+        }
         Long effectiveBaseId = accessControlService.resolveEffectiveBaseId(currentUser, requestedBaseId);
         return assignmentRepository.findFiltered(effectiveBaseId, equipmentTypeId, status, pageable)
                 .map(this::toDto);

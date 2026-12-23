@@ -89,6 +89,9 @@ public class ExpenditureService {
             LocalDate endDate,
             Pageable pageable
     ) {
+        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.BASE_COMMANDER) {
+            throw new ForbiddenOperationException("Only Administrators or Base Commanders can view expenditures.");
+        }
         Long effectiveBaseId = accessControlService.resolveEffectiveBaseId(currentUser, requestedBaseId);
         return expenditureRepository.findFiltered(effectiveBaseId, equipmentTypeId, startDate, endDate, pageable)
                 .map(this::toDto);

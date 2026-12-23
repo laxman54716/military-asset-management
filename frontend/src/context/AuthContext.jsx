@@ -43,10 +43,16 @@ export function AuthProvider({ children }) {
     return loggedInUser;
   };
 
-  const logout = () => {
-    localStorage.removeItem('mam_token');
-    localStorage.removeItem('mam_user');
-    setUser(null);
+  const logout = async () => {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // Ignore network errors during logout cleanup
+    } finally {
+      localStorage.removeItem('mam_token');
+      localStorage.removeItem('mam_user');
+      setUser(null);
+    }
   };
 
   return (
