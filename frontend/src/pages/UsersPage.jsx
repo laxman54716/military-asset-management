@@ -103,7 +103,13 @@ export function UsersPage() {
             type="email"
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
-            placeholder="Email Address *"
+            placeholder={
+              form.role === 'ADMIN'
+                ? 'admin@assetmanager.demo'
+                : form.role === 'BASE_COMMANDER'
+                ? 'commander.<base>@assetmanager.demo'
+                : 'officer-<name>.<base>@assetmanager.demo'
+            }
             className="px-3 py-2 text-xs border border-slate-300 rounded"
             required
           />

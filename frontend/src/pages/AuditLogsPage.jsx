@@ -68,12 +68,11 @@ export function AuditLogsPage() {
                 <th className="px-3 py-2.5 font-semibold">Entity</th>
                 <th className="px-3 py-2.5 font-semibold">Base</th>
                 <th className="px-3 py-2.5 font-semibold">Description</th>
-                <th className="px-3 py-2.5 font-semibold">IP</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {loading ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-[#475569]">Loading audit trail...</td></tr>
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-[#475569]">Loading audit trail...</td></tr>
               ) : logs.length > 0 ? (
                 logs.map((l) => (
                   <tr key={l.id} className="hover:bg-slate-50">
@@ -85,11 +84,10 @@ export function AuditLogsPage() {
                     <td className="px-3 py-2.5 text-[#475569]">{l.entityType}</td>
                     <td className="px-3 py-2.5 text-[#475569]">{l.baseName}</td>
                     <td className="px-3 py-2.5 text-[#17243A] max-w-md">{l.description}</td>
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-[#475569]">{l.ipAddress || '—'}</td>
                   </tr>
                 ))
               ) : (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-[#475569]">No audit entries found.</td></tr>
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-[#475569]">No audit entries found.</td></tr>
               )}
             </tbody>
           </table>

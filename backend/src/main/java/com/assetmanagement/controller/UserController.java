@@ -30,6 +30,11 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(userService.getAllUsers(authService.getCurrentUser())));
     }
 
+    @GetMapping("/by-base")
+    public ResponseEntity<ApiResponse<List<UserDto>>> getUsersByBase(@RequestParam(required = false) Long baseId) {
+        return ResponseEntity.ok(ApiResponse.success(userService.getUsersByBase(authService.getCurrentUser(), baseId)));
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<UserDto>> createUser(
             @Valid @RequestBody UserCreateRequest request,

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend,
+  BarChart, Bar, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend,
   PieChart, Pie, Cell
 } from 'recharts';
 import { Filter, ExternalLink } from 'lucide-react';
@@ -238,7 +238,6 @@ export function DashboardPage() {
                       <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                       <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#475569' }} />
                       <YAxis tick={{ fontSize: 11, fill: '#475569' }} />
-                      <Tooltip />
                       <Legend wrapperStyle={{ fontSize: 11 }} />
                       <Bar dataKey="purchases" name="Purchases" fill="#17243A" />
                       <Bar dataKey="transferIn" name="Transfer In" fill="#0F766E" />
@@ -273,7 +272,6 @@ export function DashboardPage() {
                           <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip />
                       <Legend wrapperStyle={{ fontSize: 11 }} />
                     </PieChart>
                   </ResponsiveContainer>

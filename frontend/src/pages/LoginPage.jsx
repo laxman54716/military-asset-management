@@ -5,8 +5,9 @@ import { useAuth } from '../context/AuthContext';
 
 const DEMO_ACCOUNTS = [
   { label: 'Administrator (All Bases)', email: 'admin@assetmanager.demo' },
-  { label: 'Base Commander (Northern Base)', email: 'commander@assetmanager.demo' },
-  { label: 'Logistics Officer (Northern Base)', email: 'logistics@assetmanager.demo' },
+  { label: 'Base Commander (Northern Base)', email: 'commander.northern@assetmanager.demo' },
+  { label: 'Logistics Officer (Northern Base)', email: 'officer-verma.northern@assetmanager.demo' },
+  { label: 'Base Commander (Southern Base)', email: 'commander.southern@assetmanager.demo' },
 ];
 
 export function LoginPage() {

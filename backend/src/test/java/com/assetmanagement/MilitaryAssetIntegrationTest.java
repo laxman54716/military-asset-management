@@ -259,4 +259,57 @@ class MilitaryAssetIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements", greaterThanOrEqualTo(6)));
     }
+
+    @Test
+    void roleConstraintsEmailFormatAndBasePersonnelList() throws Exception {
+        String adminToken = loginAndGetToken("admin@test.demo");
+        String commanderToken = loginAndGetToken("commander@test.demo");
+
+        // 1. Reject creating a second ADMIN
+        String secondAdmin = "{\"fullName\":\"Admin 2\",\"email\":\"admin@assetmanager.demo\",\"password\":\"Demo@1234\",\"role\":\"ADMIN\"}";
+        mockMvc.perform(post("/api/users")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(secondAdmin))
+                .andExpect(status().isBadRequest());
+
+        // 2. Reject creating a second BASE_COMMANDER for Northern Base
+        String secondCommander = String.format(
+                "{\"fullName\":\"Cmd 2\",\"email\":\"commander.northern2@assetmanager.demo\",\"password\":\"Demo@1234\",\"role\":\"BASE_COMMANDER\",\"baseId\":%d}",
+                northBase.getId()
+        );
+        mockMvc.perform(post("/api/users")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(secondCommander))
+                .andExpect(status().isBadRequest());
+
+        // 3. Reject invalid officer email format
+        String badOfficerEmail = String.format(
+                "{\"fullName\":\"Officer Bob\",\"email\":\"bob@other.com\",\"password\":\"Demo@1234\",\"role\":\"LOGISTICS_OFFICER\",\"baseId\":%d}",
+                northBase.getId()
+        );
+        mockMvc.perform(post("/api/users")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(badOfficerEmail))
+                .andExpect(status().isBadRequest());
+
+        // 4. Accept valid officer email format: officer-<name>.<base>@assetmanager.demo
+        String validOfficer = String.format(
+                "{\"fullName\":\"Officer Bob\",\"email\":\"officer-bob.northern@assetmanager.demo\",\"password\":\"Demo@1234\",\"role\":\"LOGISTICS_OFFICER\",\"baseId\":%d}",
+                northBase.getId()
+        );
+        mockMvc.perform(post("/api/users")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validOfficer))
+                .andExpect(status().isCreated());
+
+        // 5. Base Commander can fetch personnel for their own base
+        mockMvc.perform(get("/api/users/by-base?baseId=" + northBase.getId())
+                        .header("Authorization", "Bearer " + commanderToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()", greaterThanOrEqualTo(3)));
+    }
 }

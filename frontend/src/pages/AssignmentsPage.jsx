@@ -8,6 +8,7 @@ export function AssignmentsPage() {
   const { user } = useAuth();
   const [bases, setBases] = useState([]);
   const [equipmentTypes, setEquipmentTypes] = useState([]);
+  const [basePersonnel, setBasePersonnel] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
@@ -47,6 +48,22 @@ export function AssignmentsPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!form.baseId) return;
+    api.get('/users/by-base', { params: { baseId: form.baseId } })
+      .then((res) => {
+        const list = res.data.data || [];
+        setBasePersonnel(list);
+        setForm((prev) => ({
+          ...prev,
+          personnelName: list.some((u) => u.fullName === prev.personnelName)
+            ? prev.personnelName
+            : (list[0]?.fullName || ''),
+        }));
+      })
+      .catch(() => setBasePersonnel([]));
+  }, [form.baseId]);
 
   useEffect(() => {
     loadAssignments();
@@ -143,14 +160,22 @@ export function AssignmentsPage() {
           </div>
           <div>
             <label className="block text-xs font-medium text-[#17243A] mb-1">Personnel Name *</label>
-            <input
-              type="text"
+            <select
               value={form.personnelName}
               onChange={(e) => setForm({ ...form, personnelName: e.target.value })}
-              placeholder="e.g. Capt. Vikram Rao"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded"
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded bg-white"
               required
-            />
+            >
+              {basePersonnel.length === 0 ? (
+                <option value="">No active personnel in selected base</option>
+              ) : (
+                basePersonnel.map((person) => (
+                  <option key={person.id} value={person.fullName}>
+                    {person.fullName} ({person.role.replace('_', ' ')})
+                  </option>
+                ))
+              )}
+            </select>
           </div>
           <div>
             <label className="block text-xs font-medium text-[#17243A] mb-1">Quantity *</label>
