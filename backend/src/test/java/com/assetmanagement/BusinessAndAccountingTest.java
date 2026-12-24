@@ -136,11 +136,17 @@ class BusinessAndAccountingTest {
         mockMvc.perform(get("/api/inventory/" + baseB.getId()).header("Authorization", "Bearer " + adminToken))
                 .andExpect(jsonPath("$.data[0].closingBalance").value(40));
 
-        // Complete trfPending directly -> allowed, moves 10 units (Alpha 90, Bravo 50)
+        // PENDING transfer CANNOT be completed without ADMIN approval (400)
         mockMvc.perform(put("/api/transfers/" + trfPending + "/complete").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+
+        // Complete APPROVED transfer (trfApproved) -> moves 10 units (Alpha 90, Bravo 50)
+        mockMvc.perform(put("/api/transfers/" + trfApproved + "/complete").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("COMPLETED"));
-        // Cannot cancel completed transfer
-        mockMvc.perform(put("/api/transfers/" + trfPending + "/cancel").header("Authorization", "Bearer " + adminToken))
+        // Cannot cancel completed transfer or complete again
+        mockMvc.perform(put("/api/transfers/" + trfApproved + "/cancel").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/transfers/" + trfApproved + "/complete").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/api/inventory/" + baseA.getId()).header("Authorization", "Bearer " + adminToken))
@@ -189,6 +195,11 @@ class BusinessAndAccountingTest {
         mockMvc.perform(post("/api/assignments").header("Authorization", "Bearer " + adminToken).contentType(MediaType.APPLICATION_JSON)
                         .content(String.format("{\"baseId\":%d,\"equipmentTypeId\":%d,\"personnelName\":\"Lt. C\",\"quantity\":96,\"assignmentDate\":\"%s\"}",
                                 baseA.getId(), equip1.getId(), today)))
+                .andExpect(status().isBadRequest());
+
+        // Reject invalid transition on active assignment (status=ASSIGNED)
+        mockMvc.perform(put("/api/assignments/" + asn1).header("Authorization", "Bearer " + adminToken).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ASSIGNED\"}"))
                 .andExpect(status().isBadRequest());
 
         // Return asn2 -> active assigned becomes 20, assignable becomes 105

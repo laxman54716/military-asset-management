@@ -97,6 +97,12 @@ class AuthAndSecurityTest {
 
     @Test
     void authValidationNegativeAndJwtIntegrityTests() throws Exception {
+        // JwtService fails fast if JWT_SECRET is missing or < 32 bytes
+        com.assetmanagement.security.JwtService invalidJwt = new com.assetmanagement.security.JwtService();
+        org.springframework.test.util.ReflectionTestUtils.setField(invalidJwt, "jwtSecret", "short");
+        assertThrows(IllegalStateException.class, () ->
+                org.springframework.test.util.ReflectionTestUtils.invokeMethod(invalidJwt, "validateSecret"));
+
         // Password stored as BCrypt, never plaintext
         assertTrue(adminUser.getPassword().startsWith("$2"));
         assertNotEquals("Demo@1234", adminUser.getPassword());

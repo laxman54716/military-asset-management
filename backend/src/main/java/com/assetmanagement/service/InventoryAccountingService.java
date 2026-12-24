@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 
 @Service
@@ -24,7 +25,7 @@ public class InventoryAccountingService {
     private final AccessControlService accessControlService;
 
     /**
-     * Computes period-accurate inventory balances from actual database transaction records:
+     * Computes period-accurate inventory balances using database-level SUM/GROUP BY aggregations:
      * - Period Opening Balance = initialOpening + priorPurchases + priorTransferIn - priorTransferOut - priorExpenditures
      * - Net Movement = purchases + transferIn - transferOut (only COMPLETED transfers count)
      * - Closing Balance = Period Opening Balance + Net Movement - expenditures
@@ -41,15 +42,26 @@ public class InventoryAccountingService {
         Long effectiveBaseId = accessControlService.resolveEffectiveBaseId(currentUser, requestedBaseId);
         LocalDate effectiveStart = (startDate != null) ? startDate : LocalDate.now().minusDays(30);
         LocalDate effectiveEnd = (endDate != null) ? endDate : LocalDate.now();
+        LocalDateTime startTs = effectiveStart.atStartOfDay();
+        LocalDateTime endExclusiveTs = effectiveEnd.plusDays(1).atStartOfDay();
 
         List<InventoryBalance> balances = (effectiveBaseId != null)
                 ? inventoryBalanceRepository.findByBaseId(effectiveBaseId)
                 : inventoryBalanceRepository.findAll();
 
-        List<Purchase> allPurchases = purchaseRepository.findAll();
-        List<Transfer> completedTransfers = transferRepository.findByStatus(TransferStatus.COMPLETED);
-        List<Expenditure> allExpenditures = expenditureRepository.findAll();
-        List<Assignment> activeAssignments = assignmentRepository.findByStatus(AssignmentStatus.ASSIGNED);
+        Map<String, Integer> priorPurchasesMap = toKeyMap(purchaseRepository.sumQuantitiesBefore(effectiveBaseId, equipmentTypeId, effectiveStart));
+        Map<String, Integer> periodPurchasesMap = toKeyMap(purchaseRepository.sumQuantitiesBetween(effectiveBaseId, equipmentTypeId, effectiveStart, effectiveEnd));
+
+        Map<String, Integer> priorTrfInMap = toKeyMap(transferRepository.sumCompletedInBefore(effectiveBaseId, equipmentTypeId, startTs));
+        Map<String, Integer> periodTrfInMap = toKeyMap(transferRepository.sumCompletedInBetween(effectiveBaseId, equipmentTypeId, startTs, endExclusiveTs));
+
+        Map<String, Integer> priorTrfOutMap = toKeyMap(transferRepository.sumCompletedOutBefore(effectiveBaseId, equipmentTypeId, startTs));
+        Map<String, Integer> periodTrfOutMap = toKeyMap(transferRepository.sumCompletedOutBetween(effectiveBaseId, equipmentTypeId, startTs, endExclusiveTs));
+
+        Map<String, Integer> priorExpMap = toKeyMap(expenditureRepository.sumQuantitiesBefore(effectiveBaseId, equipmentTypeId, effectiveStart));
+        Map<String, Integer> periodExpMap = toKeyMap(expenditureRepository.sumQuantitiesBetween(effectiveBaseId, equipmentTypeId, effectiveStart, effectiveEnd));
+
+        Map<String, Integer> assignedMap = toKeyMap(assignmentRepository.sumActiveAssignedUpTo(effectiveBaseId, equipmentTypeId, effectiveEnd));
 
         List<InventoryBalanceDto> result = new ArrayList<>();
 
@@ -61,55 +73,16 @@ public class InventoryAccountingService {
                 continue;
             }
 
-            int priorPurchases = 0;
-            int periodPurchases = 0;
-            for (Purchase p : allPurchases) {
-                if (p.getBase().getId().equals(bId) && p.getEquipmentType().getId().equals(eId)) {
-                    if (p.getPurchaseDate().isBefore(effectiveStart)) {
-                        priorPurchases += p.getQuantity();
-                    } else if (!p.getPurchaseDate().isAfter(effectiveEnd)) {
-                        periodPurchases += p.getQuantity();
-                    }
-                }
-            }
-
-            int priorTransferIn = 0;
-            int periodTransferIn = 0;
-            int priorTransferOut = 0;
-            int periodTransferOut = 0;
-            for (Transfer t : completedTransfers) {
-                if (!t.getEquipmentType().getId().equals(eId)) continue;
-                LocalDate txDate = t.getUpdatedAt().toLocalDate();
-                if (t.getDestinationBase().getId().equals(bId)) {
-                    if (txDate.isBefore(effectiveStart)) priorTransferIn += t.getQuantity();
-                    else if (!txDate.isAfter(effectiveEnd)) periodTransferIn += t.getQuantity();
-                }
-                if (t.getSourceBase().getId().equals(bId)) {
-                    if (txDate.isBefore(effectiveStart)) priorTransferOut += t.getQuantity();
-                    else if (!txDate.isAfter(effectiveEnd)) periodTransferOut += t.getQuantity();
-                }
-            }
-
-            int priorExpenditures = 0;
-            int periodExpenditures = 0;
-            for (Expenditure exp : allExpenditures) {
-                if (exp.getBase().getId().equals(bId) && exp.getEquipmentType().getId().equals(eId)) {
-                    if (exp.getExpenditureDate().isBefore(effectiveStart)) {
-                        priorExpenditures += exp.getQuantity();
-                    } else if (!exp.getExpenditureDate().isAfter(effectiveEnd)) {
-                        periodExpenditures += exp.getQuantity();
-                    }
-                }
-            }
-
-            int assignedQty = 0;
-            for (Assignment a : activeAssignments) {
-                if (a.getBase().getId().equals(bId) && a.getEquipmentType().getId().equals(eId)) {
-                    if (!a.getAssignmentDate().isAfter(effectiveEnd)) {
-                        assignedQty += a.getQuantity();
-                    }
-                }
-            }
+            String key = bId + ":" + eId;
+            int priorPurchases = priorPurchasesMap.getOrDefault(key, 0);
+            int periodPurchases = periodPurchasesMap.getOrDefault(key, 0);
+            int priorTransferIn = priorTrfInMap.getOrDefault(key, 0);
+            int periodTransferIn = periodTrfInMap.getOrDefault(key, 0);
+            int priorTransferOut = priorTrfOutMap.getOrDefault(key, 0);
+            int periodTransferOut = periodTrfOutMap.getOrDefault(key, 0);
+            int priorExpenditures = priorExpMap.getOrDefault(key, 0);
+            int periodExpenditures = periodExpMap.getOrDefault(key, 0);
+            int assignedQty = assignedMap.getOrDefault(key, 0);
 
             int periodOpening = ib.getOpeningBalance() + priorPurchases + priorTransferIn - priorTransferOut - priorExpenditures;
             int netMovement = periodPurchases + periodTransferIn - periodTransferOut;
@@ -151,29 +124,23 @@ public class InventoryAccountingService {
                 .map(InventoryBalance::getOpeningBalance)
                 .orElse(0);
 
-        int purchases = purchaseRepository.findAllMatching(baseId, equipmentTypeId, null, null)
-                .stream().mapToInt(Purchase::getQuantity).sum();
+        LocalDate farFutureDate = LocalDate.of(2999, 12, 31);
+        LocalDateTime farFutureTs = farFutureDate.atStartOfDay();
+        String key = baseId + ":" + equipmentTypeId;
 
-        List<Transfer> completed = transferRepository.findByStatus(TransferStatus.COMPLETED);
-        int transferIn = completed.stream()
-                .filter(t -> t.getDestinationBase().getId().equals(baseId) && t.getEquipmentType().getId().equals(equipmentTypeId))
-                .mapToInt(Transfer::getQuantity).sum();
-        int transferOut = completed.stream()
-                .filter(t -> t.getSourceBase().getId().equals(baseId) && t.getEquipmentType().getId().equals(equipmentTypeId))
-                .mapToInt(Transfer::getQuantity).sum();
-
-        int expenditures = expenditureRepository.findAllMatching(baseId, equipmentTypeId, null, null)
-                .stream().mapToInt(Expenditure::getQuantity).sum();
+        int purchases = toKeyMap(purchaseRepository.sumQuantitiesBefore(baseId, equipmentTypeId, farFutureDate)).getOrDefault(key, 0);
+        int transferIn = toKeyMap(transferRepository.sumCompletedInBefore(baseId, equipmentTypeId, farFutureTs)).getOrDefault(key, 0);
+        int transferOut = toKeyMap(transferRepository.sumCompletedOutBefore(baseId, equipmentTypeId, farFutureTs)).getOrDefault(key, 0);
+        int expenditures = toKeyMap(expenditureRepository.sumQuantitiesBefore(baseId, equipmentTypeId, farFutureDate)).getOrDefault(key, 0);
 
         return opening + purchases + transferIn - transferOut - expenditures;
     }
 
     @Transactional(readOnly = true)
     public int getCurrentlyAssignedQuantity(Long baseId, Long equipmentTypeId) {
-        return assignmentRepository.findByStatus(AssignmentStatus.ASSIGNED).stream()
-                .filter(a -> a.getBase().getId().equals(baseId) && a.getEquipmentType().getId().equals(equipmentTypeId))
-                .mapToInt(Assignment::getQuantity)
-                .sum();
+        String key = baseId + ":" + equipmentTypeId;
+        return toKeyMap(assignmentRepository.sumActiveAssignedUpTo(baseId, equipmentTypeId, LocalDate.of(2999, 12, 31)))
+                .getOrDefault(key, 0);
     }
 
     @Transactional(readOnly = true)
@@ -191,5 +158,16 @@ public class InventoryAccountingService {
                                 .openingBalance(0)
                                 .build()
                 ));
+    }
+
+    private Map<String, Integer> toKeyMap(List<Object[]> rows) {
+        Map<String, Integer> map = new HashMap<>();
+        for (Object[] row : rows) {
+            Long bId = ((Number) row[0]).longValue();
+            Long eId = ((Number) row[1]).longValue();
+            int sum = row[2] != null ? ((Number) row[2]).intValue() : 0;
+            map.put(bId + ":" + eId, sum);
+        }
+        return map;
     }
 }

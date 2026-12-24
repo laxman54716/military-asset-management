@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import java.time.LocalDate;
 import java.util.List;
 
 public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
@@ -26,4 +27,14 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     );
 
     List<Assignment> findByStatus(AssignmentStatus status);
+    @Query("""
+        SELECT a.base.id, a.equipmentType.id, SUM(a.quantity)
+        FROM Assignment a
+        WHERE a.status = 'ASSIGNED'
+          AND (:baseId IS NULL OR a.base.id = :baseId)
+          AND (:equipId IS NULL OR a.equipmentType.id = :equipId)
+          AND a.assignmentDate <= :endDate
+        GROUP BY a.base.id, a.equipmentType.id
+    """)
+    List<Object[]> sumActiveAssignedUpTo(@Param("baseId") Long baseId, @Param("equipId") Long equipId, @Param("endDate") LocalDate endDate);
 }

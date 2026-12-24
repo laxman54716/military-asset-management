@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -37,7 +38,7 @@ public class AssignmentService {
     private final AccessControlService accessControlService;
     private final AuditService auditService;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AssignmentDto createAssignment(User currentUser, AssignmentRequest req, String ipAddress) {
         if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.BASE_COMMANDER) {
             throw new ForbiddenOperationException("Only Administrators or Base Commanders can assign assets.");
@@ -48,6 +49,9 @@ public class AssignmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Base not found"));
         EquipmentType equip = equipmentTypeRepository.findById(req.getEquipmentTypeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Equipment type not found"));
+
+        // Acquire PESSIMISTIC_WRITE lock on inventory_balances row before checking assignable stock
+        accountingService.ensureInventoryRowExists(base, equip);
 
         int assignable = accountingService.getAvailableToAssign(base.getId(), equip.getId());
         if (assignable < req.getQuantity()) {
@@ -97,21 +101,17 @@ public class AssignmentService {
         if (assignment.getStatus() == AssignmentStatus.RETURNED) {
             throw new BadRequestException("Returned assignments cannot be modified.");
         }
+        if (req.getStatus() != AssignmentStatus.RETURNED) {
+            throw new BadRequestException("Invalid assignment transition. Active assignments can only transition to RETURNED.");
+        }
         if (req.getReturnDate() != null && req.getReturnDate().isBefore(assignment.getAssignmentDate())) {
             throw new BadRequestException("Return date cannot be earlier than assignment date.");
         }
 
         String oldVal = "{\"status\":\"" + assignment.getStatus() + "\",\"returnDate\":\"" + assignment.getReturnDate() + "\"}";
 
-        if (req.getStatus() != null) {
-            assignment.setStatus(req.getStatus());
-            if (req.getStatus() == AssignmentStatus.RETURNED && assignment.getReturnDate() == null && req.getReturnDate() == null) {
-                assignment.setReturnDate(LocalDate.now());
-            }
-        }
-        if (req.getReturnDate() != null) {
-            assignment.setReturnDate(req.getReturnDate());
-        }
+        assignment.setStatus(AssignmentStatus.RETURNED);
+        assignment.setReturnDate(req.getReturnDate() != null ? req.getReturnDate() : LocalDate.now());
 
         Assignment saved = assignmentRepository.save(assignment);
         String newVal = "{\"status\":\"" + saved.getStatus() + "\",\"returnDate\":\"" + saved.getReturnDate() + "\"}";

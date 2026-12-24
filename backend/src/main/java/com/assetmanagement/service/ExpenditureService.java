@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -35,7 +36,7 @@ public class ExpenditureService {
     private final AccessControlService accessControlService;
     private final AuditService auditService;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ExpenditureDto recordExpenditure(User currentUser, ExpenditureRequest req, String ipAddress) {
         if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.BASE_COMMANDER) {
             throw new ForbiddenOperationException("Only Administrators or Base Commanders can record expenditures.");
@@ -46,6 +47,9 @@ public class ExpenditureService {
                 .orElseThrow(() -> new ResourceNotFoundException("Base not found"));
         EquipmentType equip = equipmentTypeRepository.findById(req.getEquipmentTypeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Equipment type not found"));
+
+        // Acquire PESSIMISTIC_WRITE lock on inventory_balances row before checking physical balance
+        accountingService.ensureInventoryRowExists(base, equip);
 
         int availableBalance = accountingService.getCurrentPhysicalBalance(base.getId(), equip.getId());
         if (availableBalance < req.getQuantity()) {

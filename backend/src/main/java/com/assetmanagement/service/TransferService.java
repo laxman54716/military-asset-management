@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
@@ -92,7 +93,7 @@ public class TransferService {
         if (currentUser.getRole() != Role.ADMIN) {
             throw new ForbiddenOperationException("Only Administrators can approve transfers.");
         }
-        Transfer transfer = transferRepository.findById(transferId)
+        Transfer transfer = transferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transfer not found"));
 
         if (transfer.getStatus() != TransferStatus.PENDING) {
@@ -118,13 +119,13 @@ public class TransferService {
         return toDto(saved);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TransferDto completeTransfer(User currentUser, Long transferId, String ipAddress) {
         if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.LOGISTICS_OFFICER) {
             throw new ForbiddenOperationException("You do not have permission to complete transfers.");
         }
 
-        Transfer transfer = transferRepository.findById(transferId)
+        Transfer transfer = transferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transfer not found"));
 
         if (currentUser.getRole() == Role.LOGISTICS_OFFICER) {
@@ -135,11 +136,10 @@ public class TransferService {
             }
         }
 
-        if (transfer.getStatus() == TransferStatus.COMPLETED) {
-            throw new BadRequestException("Transfer " + transfer.getTransferReference() + " is already completed.");
-        }
-        if (transfer.getStatus() == TransferStatus.CANCELLED) {
-            throw new BadRequestException("Cancelled transfers cannot be completed.");
+        if (transfer.getStatus() != TransferStatus.APPROVED) {
+            throw new BadRequestException(
+                    "Transfer " + transfer.getTransferReference() + " must be APPROVED before completion. Current status: " + transfer.getStatus()
+            );
         }
 
         // Lock both source and destination inventory rows in deterministic base-ID order to avoid deadlocks
@@ -188,7 +188,7 @@ public class TransferService {
         if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.LOGISTICS_OFFICER) {
             throw new ForbiddenOperationException("You do not have permission to cancel transfers.");
         }
-        Transfer transfer = transferRepository.findById(transferId)
+        Transfer transfer = transferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transfer not found"));
 
         if (currentUser.getRole() == Role.LOGISTICS_OFFICER) {

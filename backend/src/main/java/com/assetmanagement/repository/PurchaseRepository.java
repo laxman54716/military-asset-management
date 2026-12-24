@@ -40,4 +40,23 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
         @Param("startDate") LocalDate startDate,
         @Param("endDate") LocalDate endDate
     );
+    @Query("""
+        SELECT p.base.id, p.equipmentType.id, SUM(p.quantity)
+        FROM Purchase p
+        WHERE (:baseId IS NULL OR p.base.id = :baseId)
+          AND (:equipId IS NULL OR p.equipmentType.id = :equipId)
+          AND p.purchaseDate < :beforeDate
+        GROUP BY p.base.id, p.equipmentType.id
+    """)
+    List<Object[]> sumQuantitiesBefore(@Param("baseId") Long baseId, @Param("equipId") Long equipId, @Param("beforeDate") LocalDate beforeDate);
+
+    @Query("""
+        SELECT p.base.id, p.equipmentType.id, SUM(p.quantity)
+        FROM Purchase p
+        WHERE (:baseId IS NULL OR p.base.id = :baseId)
+          AND (:equipId IS NULL OR p.equipmentType.id = :equipId)
+          AND p.purchaseDate >= :startDate AND p.purchaseDate <= :endDate
+        GROUP BY p.base.id, p.equipmentType.id
+    """)
+    List<Object[]> sumQuantitiesBetween(@Param("baseId") Long baseId, @Param("equipId") Long equipId, @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 }

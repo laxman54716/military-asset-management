@@ -40,4 +40,23 @@ public interface ExpenditureRepository extends JpaRepository<Expenditure, Long> 
         @Param("startDate") LocalDate startDate,
         @Param("endDate") LocalDate endDate
     );
+    @Query("""
+        SELECT e.base.id, e.equipmentType.id, SUM(e.quantity)
+        FROM Expenditure e
+        WHERE (:baseId IS NULL OR e.base.id = :baseId)
+          AND (:equipId IS NULL OR e.equipmentType.id = :equipId)
+          AND e.expenditureDate < :beforeDate
+        GROUP BY e.base.id, e.equipmentType.id
+    """)
+    List<Object[]> sumQuantitiesBefore(@Param("baseId") Long baseId, @Param("equipId") Long equipId, @Param("beforeDate") LocalDate beforeDate);
+
+    @Query("""
+        SELECT e.base.id, e.equipmentType.id, SUM(e.quantity)
+        FROM Expenditure e
+        WHERE (:baseId IS NULL OR e.base.id = :baseId)
+          AND (:equipId IS NULL OR e.equipmentType.id = :equipId)
+          AND e.expenditureDate >= :startDate AND e.expenditureDate <= :endDate
+        GROUP BY e.base.id, e.equipmentType.id
+    """)
+    List<Object[]> sumQuantitiesBetween(@Param("baseId") Long baseId, @Param("equipId") Long equipId, @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 }

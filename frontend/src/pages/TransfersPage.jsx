@@ -245,21 +245,21 @@ export function TransfersPage() {
                             Approve
                           </button>
                         )}
+                        {t.status === 'APPROVED' && (
+                          <button
+                            onClick={() => setConfirmState({ open: true, action: 'complete', transfer: t })}
+                            className="px-2 py-1 text-[11px] font-medium bg-emerald-700 hover:bg-emerald-800 text-white rounded cursor-pointer"
+                          >
+                            Complete
+                          </button>
+                        )}
                         {(t.status === 'PENDING' || t.status === 'APPROVED') && (
-                          <>
-                            <button
-                              onClick={() => setConfirmState({ open: true, action: 'complete', transfer: t })}
-                              className="px-2 py-1 text-[11px] font-medium bg-emerald-700 hover:bg-emerald-800 text-white rounded cursor-pointer"
-                            >
-                              Complete
-                            </button>
-                            <button
-                              onClick={() => setConfirmState({ open: true, action: 'cancel', transfer: t })}
-                              className="px-2 py-1 text-[11px] font-medium bg-white hover:bg-red-50 text-red-700 border border-red-200 rounded cursor-pointer"
-                            >
-                              Cancel
-                            </button>
-                          </>
+                          <button
+                            onClick={() => setConfirmState({ open: true, action: 'cancel', transfer: t })}
+                            className="px-2 py-1 text-[11px] font-medium bg-white hover:bg-red-50 text-red-700 border border-red-200 rounded cursor-pointer"
+                          >
+                            Cancel
+                          </button>
                         )}
                       </td>
                     )}

@@ -29,10 +29,18 @@ All seeded accounts share the demo password: `Demo@1234`
    ```bash
    docker-compose up -d
    ```
-2. **Start Spring Boot Backend (port 8081):**
-   ```bash
+2. **Set Required Environment Variables & Start Spring Boot Backend (port 8081):**
+   `JWT_SECRET` is required (minimum 32 characters / 256 bits; there is no insecure default fallback):
+   ```powershell
+   # PowerShell
+   $env:JWT_SECRET = "ReplaceWithYourOwnSecure32PlusCharacterJwtSecretKey!"
    cd backend
    mvn spring-boot:run
+   ```
+   ```bash
+   # Bash / Linux / macOS
+   export JWT_SECRET="ReplaceWithYourOwnSecure32PlusCharacterJwtSecretKey!"
+   cd backend && mvn spring-boot:run
    ```
    Flyway automatically executes `V1__init_schema.sql` through `V4__token_blacklist.sql`.
    - Health check: `http://localhost:8081/actuator/health`
