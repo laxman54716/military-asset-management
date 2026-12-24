@@ -27,6 +27,14 @@
       }
     },
     {
+      "name": "Auth - Logout",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    },
+    {
       "name": "Dashboard - Summary",
       "request": {
         "method": "GET",
@@ -112,6 +120,14 @@
         "method": "GET",
         "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
         "url": "{{baseUrl}}/users"
+      }
+    },
+    {
+      "name": "Users - By Base (Commander/Admin)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/users/by-base?baseId=1"
       }
     }
   ]

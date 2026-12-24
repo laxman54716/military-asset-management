@@ -8,6 +8,9 @@ import { AuditLogsPage } from '../pages/AuditLogsPage';
 import { TransfersPage } from '../pages/TransfersPage';
 import { PurchasesPage } from '../pages/PurchasesPage';
 import { UsersPage } from '../pages/UsersPage';
+import { InventoryPage } from '../pages/InventoryPage';
+import { ExpendituresPage } from '../pages/ExpendituresPage';
+import { AppLayout } from '../layouts/AppLayout';
 import { NetMovementModal } from '../components/NetMovementModal';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { StatusBadge } from '../components/StatusBadge';
@@ -221,5 +224,110 @@ describe('Military Asset Management Frontend QA Suite', () => {
 
     await waitFor(() => expect(screen.getByText('No purchase records found.')).toBeInTheDocument());
     expect(screen.getByText('No transfer records found.')).toBeInTheDocument();
+  });
+
+  it('FE-08: InventoryPage searches, filters, and renders closing/assignable balances', async () => {
+    localStorage.setItem('mam_user', JSON.stringify({ id: 1, fullName: 'Admin', role: 'ADMIN' }));
+    localStorage.setItem('mam_token', 'fake-jwt');
+
+    api.get.mockImplementation((url) => {
+      if (url === '/auth/me') return Promise.resolve({ data: { data: { id: 1, fullName: 'Admin', role: 'ADMIN' } } });
+      if (url === '/bases') return Promise.resolve({ data: { data: [{ id: 1, baseName: 'Northern Base' }] } });
+      if (url === '/inventory/balances') {
+        return Promise.resolve({
+          data: {
+            data: [
+              {
+                baseId: 1,
+                baseName: 'Northern Base',
+                equipmentTypeId: 1,
+                equipmentCode: 'VEH-01',
+                equipmentName: 'Utility Vehicle',
+                category: 'Vehicles',
+                openingBalance: 20,
+                purchases: 5,
+                transferIn: 0,
+                transferOut: 2,
+                netMovement: 3,
+                assigned: 4,
+                expended: 1,
+                closingBalance: 22,
+                availableToAssign: 18,
+              },
+            ],
+          },
+        });
+      }
+      return Promise.resolve({ data: { data: [] } });
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <InventoryPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText('Utility Vehicle')).toBeInTheDocument());
+    expect(screen.getByText('22')).toBeInTheDocument();
+    expect(screen.getByText('18')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/Search equipment code/i), { target: { value: 'NonExistent' } });
+    expect(screen.getByText('No inventory records match your search.')).toBeInTheDocument();
+  });
+
+  it('FE-09: ExpendituresPage displays API error banner when expenditure fails', async () => {
+    localStorage.setItem('mam_user', JSON.stringify({ id: 2, fullName: 'Commander', role: 'BASE_COMMANDER', baseId: 1 }));
+    localStorage.setItem('mam_token', 'fake-jwt');
+
+    api.get.mockImplementation((url) => {
+      if (url === '/auth/me') return Promise.resolve({ data: { data: { id: 2, fullName: 'Commander', role: 'BASE_COMMANDER', baseId: 1 } } });
+      if (url === '/bases') return Promise.resolve({ data: { data: [{ id: 1, baseName: 'Northern Base' }] } });
+      if (url === '/equipment-types') return Promise.resolve({ data: { data: [{ id: 1, equipmentName: 'Ammo Crate' }] } });
+      return Promise.resolve({ data: { data: { content: [] } } });
+    });
+    api.post.mockRejectedValue({ response: { data: { message: 'Expenditure exceeds available physical inventory' } } });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <ExpendituresPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText('Save Expenditure')).toBeInTheDocument());
+    fireEvent.change(screen.getByPlaceholderText(/Scheduled training drill/i), { target: { value: 'Drill' } });
+    const qtyInput = document.querySelector('input[type="number"]');
+    fireEvent.change(qtyInput, { target: { value: '500' } });
+    fireEvent.click(screen.getByText('Save Expenditure'));
+
+    await waitFor(() => expect(screen.getByText(/Expenditure exceeds available physical inventory/i)).toBeInTheDocument());
+  });
+
+  it('FE-10: AppLayout renders role-scoped sidebar links and restores auth on refresh', async () => {
+    localStorage.setItem('mam_user', JSON.stringify({ id: 3, fullName: 'Officer A. Verma', role: 'LOGISTICS_OFFICER', baseId: 1, baseCode: 'NLB-01' }));
+    localStorage.setItem('mam_token', 'fake-jwt');
+    api.get.mockResolvedValue({ data: { data: { id: 3, fullName: 'Officer A. Verma', role: 'LOGISTICS_OFFICER', baseId: 1, baseCode: 'NLB-01' } } });
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/dashboard" element={<div>Dash Content</div>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText('Dash Content')).toBeInTheDocument());
+    expect(screen.getByText('Purchases')).toBeInTheDocument();
+    expect(screen.getByText('Transfers')).toBeInTheDocument();
+    expect(screen.queryByText('User Management')).not.toBeInTheDocument();
+    expect(screen.queryByText('Audit Logs')).not.toBeInTheDocument();
+    expect(screen.queryByText('Assignments')).not.toBeInTheDocument();
   });
 });
