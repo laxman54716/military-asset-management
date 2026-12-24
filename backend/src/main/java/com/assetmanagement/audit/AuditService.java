@@ -7,6 +7,8 @@ import com.assetmanagement.entity.User;
 import com.assetmanagement.enums.Role;
 import com.assetmanagement.exception.ForbiddenOperationException;
 import com.assetmanagement.repository.AuditLogRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -20,6 +22,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuditService {
 
     private final AuditLogRepository auditLogRepository;
+    private final ObjectMapper objectMapper;
+
+    public String toJson(Object value) {
+        if (value == null) return null;
+        if (value instanceof String s) return s;
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            return String.valueOf(value);
+        }
+    }
 
     @Transactional(propagation = Propagation.REQUIRED)
     public void record(

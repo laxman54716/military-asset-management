@@ -13,6 +13,7 @@ import com.assetmanagement.exception.ResourceNotFoundException;
 import com.assetmanagement.repository.BaseRepository;
 import com.assetmanagement.repository.EquipmentTypeRepository;
 import com.assetmanagement.repository.PurchaseRepository;
+import com.assetmanagement.util.ReferenceGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.UUID;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -35,9 +36,11 @@ public class PurchaseService {
 
     @Transactional
     public PurchaseDto createPurchase(User currentUser, PurchaseRequest req, String ipAddress) {
-        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.LOGISTICS_OFFICER) {
-            throw new ForbiddenOperationException("Only Administrators or Logistics Officers can record purchases.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "Only Administrators or Logistics Officers can record purchases.",
+                Role.ADMIN, Role.LOGISTICS_OFFICER
+        );
         accessControlService.assertBaseAccess(currentUser, req.getBaseId());
 
         Base base = baseRepository.findById(req.getBaseId())
@@ -47,7 +50,7 @@ public class PurchaseService {
 
         accountingService.ensureInventoryRowExists(base, equip);
 
-        String ref = "PUR-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String ref = ReferenceGenerator.nextReference("PUR");
 
         Purchase saved = purchaseRepository.save(Purchase.builder()
                 .purchaseReference(ref)
@@ -67,7 +70,7 @@ public class PurchaseService {
                 saved.getId(),
                 base,
                 null,
-                "{\"ref\":\"" + ref + "\",\"equipment\":\"" + equip.getEquipmentCode() + "\",\"qty\":" + saved.getQuantity() + "}",
+                auditService.toJson(Map.of("ref", ref, "equipment", equip.getEquipmentCode(), "qty", saved.getQuantity())),
                 "Recorded purchase " + ref + " (" + saved.getQuantity() + " x " + equip.getEquipmentName() + ")",
                 ipAddress
         );

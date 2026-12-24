@@ -14,6 +14,7 @@ import com.assetmanagement.exception.ResourceNotFoundException;
 import com.assetmanagement.repository.BaseRepository;
 import com.assetmanagement.repository.EquipmentTypeRepository;
 import com.assetmanagement.repository.ExpenditureRepository;
+import com.assetmanagement.util.ReferenceGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.UUID;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -53,7 +54,7 @@ public class ExpenditureService {
             );
         }
 
-        String ref = "EXP-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String ref = ReferenceGenerator.nextReference("EXP");
 
         Expenditure saved = expenditureRepository.save(Expenditure.builder()
                 .expenditureReference(ref)
@@ -72,7 +73,7 @@ public class ExpenditureService {
                 saved.getId(),
                 base,
                 null,
-                "{\"ref\":\"" + ref + "\",\"qty\":" + saved.getQuantity() + "}",
+                auditService.toJson(Map.of("ref", ref, "qty", saved.getQuantity())),
                 "Recorded expenditure " + ref + " (" + saved.getQuantity() + " x " + equip.getEquipmentName() + "): " + saved.getReason(),
                 ipAddress
         );

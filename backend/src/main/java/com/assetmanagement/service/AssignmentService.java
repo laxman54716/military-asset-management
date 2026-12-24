@@ -16,6 +16,7 @@ import com.assetmanagement.exception.ResourceNotFoundException;
 import com.assetmanagement.repository.AssignmentRepository;
 import com.assetmanagement.repository.BaseRepository;
 import com.assetmanagement.repository.EquipmentTypeRepository;
+import com.assetmanagement.util.ReferenceGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,7 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.UUID;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -55,7 +56,7 @@ public class AssignmentService {
             );
         }
 
-        String ref = "ASN-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String ref = ReferenceGenerator.nextReference("ASN");
 
         Assignment saved = assignmentRepository.save(Assignment.builder()
                 .assignmentReference(ref)
@@ -76,7 +77,7 @@ public class AssignmentService {
                 saved.getId(),
                 base,
                 null,
-                "{\"ref\":\"" + ref + "\",\"personnel\":\"" + saved.getPersonnelName() + "\",\"qty\":" + saved.getQuantity() + "}",
+                auditService.toJson(Map.of("ref", ref, "personnel", saved.getPersonnelName(), "qty", saved.getQuantity())),
                 "Assigned " + saved.getQuantity() + " x " + equip.getEquipmentName() + " to " + saved.getPersonnelName(),
                 ipAddress
         );

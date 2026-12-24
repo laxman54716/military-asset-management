@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { UserCheck, CheckCircle2, AlertCircle } from 'lucide-react';
+import { UserCheck } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useLookupData } from '../hooks/useLookupData';
 import { StatusBadge } from '../components/StatusBadge';
+import { FeedbackBanner } from '../components/FeedbackBanner';
 
 export function AssignmentsPage() {
   const { user } = useAuth();
-  const [bases, setBases] = useState([]);
-  const [equipmentTypes, setEquipmentTypes] = useState([]);
+  const { bases, equipmentTypes } = useLookupData();
   const [basePersonnel, setBasePersonnel] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,20 +23,12 @@ export function AssignmentsPage() {
   });
 
   useEffect(() => {
-    Promise.all([api.get('/bases'), api.get('/equipment-types')])
-      .then(([bRes, eRes]) => {
-        const bList = bRes.data.data || [];
-        const eList = eRes.data.data || [];
-        setBases(bList);
-        setEquipmentTypes(eList);
-        setForm((prev) => ({
-          ...prev,
-          baseId: prev.baseId || bList[0]?.id || '',
-          equipmentTypeId: eList[0]?.id || '',
-        }));
-      })
-      .catch(() => {});
-  }, []);
+    setForm((prev) => ({
+      ...prev,
+      baseId: prev.baseId || bases[0]?.id || '',
+      equipmentTypeId: prev.equipmentTypeId || equipmentTypes[0]?.id || '',
+    }));
+  }, [bases, equipmentTypes]);
 
   const loadAssignments = async () => {
     setLoading(true);
@@ -118,16 +111,7 @@ export function AssignmentsPage() {
         </p>
       </div>
 
-      {feedback.message && (
-        <div className={`p-3 border rounded text-xs flex items-center gap-2 ${
-          feedback.type === 'success'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-            : 'bg-red-50 border-red-200 text-red-800'
-        }`}>
-          {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-          <span>{feedback.message}</span>
-        </div>
-      )}
+      <FeedbackBanner feedback={feedback} />
 
       <form onSubmit={handleAssign} className="bg-white border border-slate-200 rounded-md p-5 space-y-4">
         <div className="flex items-center gap-2 text-sm font-semibold text-[#17243A]">

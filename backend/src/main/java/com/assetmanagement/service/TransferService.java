@@ -15,14 +15,14 @@ import com.assetmanagement.exception.ResourceNotFoundException;
 import com.assetmanagement.repository.BaseRepository;
 import com.assetmanagement.repository.EquipmentTypeRepository;
 import com.assetmanagement.repository.TransferRepository;
+import com.assetmanagement.util.ReferenceGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.util.UUID;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -59,7 +59,7 @@ public class TransferService {
             );
         }
 
-        String ref = "TRF-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String ref = ReferenceGenerator.nextReference("TRF");
 
         Transfer saved = transferRepository.save(Transfer.builder()
                 .transferReference(ref)
@@ -79,7 +79,7 @@ public class TransferService {
                 saved.getId(),
                 srcBase,
                 null,
-                "{\"ref\":\"" + ref + "\",\"status\":\"PENDING\",\"qty\":" + saved.getQuantity() + "}",
+                auditService.toJson(Map.of("ref", ref, "status", "PENDING", "qty", saved.getQuantity())),
                 "Initiated transfer " + ref + " from " + srcBase.getBaseName() + " to " + dstBase.getBaseName(),
                 ipAddress
         );

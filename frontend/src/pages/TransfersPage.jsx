@@ -1,17 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeftRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowLeftRight } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useLookupData } from '../hooks/useLookupData';
 import { StatusBadge } from '../components/StatusBadge';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { FeedbackBanner } from '../components/FeedbackBanner';
 
 export function TransfersPage() {
   const { user } = useAuth();
   const canInitiate = user?.role === 'ADMIN' || user?.role === 'LOGISTICS_OFFICER';
   const isAdmin = user?.role === 'ADMIN';
+  const { bases, equipmentTypes } = useLookupData();
 
-  const [bases, setBases] = useState([]);
-  const [equipmentTypes, setEquipmentTypes] = useState([]);
   const [transfers, setTransfers] = useState([]);
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -28,23 +29,18 @@ export function TransfersPage() {
   const [confirmState, setConfirmState] = useState({ open: false, action: null, transfer: null });
 
   useEffect(() => {
-    Promise.all([api.get('/bases'), api.get('/equipment-types')])
-      .then(([bRes, eRes]) => {
-        const bList = bRes.data.data || [];
-        const eList = eRes.data.data || [];
-        setBases(bList);
-        setEquipmentTypes(eList);
-        const defaultSrc = user?.baseId || (bList[0]?.id || '');
-        const defaultDst = bList.find((b) => String(b.id) !== String(defaultSrc))?.id || '';
-        setForm((prev) => ({
-          ...prev,
-          sourceBaseId: defaultSrc,
-          destinationBaseId: defaultDst,
-          equipmentTypeId: eList[0]?.id || '',
-        }));
-      })
-      .catch(() => {});
-  }, []);
+    if (bases.length === 0 && equipmentTypes.length === 0) return;
+    setForm((prev) => {
+      const defaultSrc = prev.sourceBaseId || user?.baseId || (bases[0]?.id || '');
+      const defaultDst = prev.destinationBaseId || bases.find((b) => String(b.id) !== String(defaultSrc))?.id || '';
+      return {
+        ...prev,
+        sourceBaseId: defaultSrc,
+        destinationBaseId: defaultDst,
+        equipmentTypeId: prev.equipmentTypeId || equipmentTypes[0]?.id || '',
+      };
+    });
+  }, [bases, equipmentTypes, user?.baseId]);
 
   const loadTransfers = async () => {
     setLoading(true);
@@ -119,16 +115,7 @@ export function TransfersPage() {
         </p>
       </div>
 
-      {feedback.message && (
-        <div className={`p-3 border rounded text-xs flex items-center gap-2 ${
-          feedback.type === 'success'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-            : 'bg-red-50 border-red-200 text-red-800'
-        }`}>
-          {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-          <span>{feedback.message}</span>
-        </div>
-      )}
+      <FeedbackBanner feedback={feedback} />
 
       {canInitiate && (
         <form onSubmit={handleInitiate} className="bg-white border border-slate-200 rounded-md p-5 space-y-4">

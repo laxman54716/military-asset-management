@@ -5,8 +5,20 @@ import com.assetmanagement.enums.Role;
 import com.assetmanagement.exception.ForbiddenOperationException;
 import org.springframework.stereotype.Service;
 
+import java.util.Arrays;
+
 @Service
 public class AccessControlService {
+
+    /**
+     * Ensures the authenticated user holds one of the allowed roles.
+     */
+    public void assertHasAnyRole(User currentUser, String message, Role... allowedRoles) {
+        boolean match = Arrays.stream(allowedRoles).anyMatch(r -> r == currentUser.getRole());
+        if (!match) {
+            throw new ForbiddenOperationException(message);
+        }
+    }
 
     /**
      * Resolves the base scope for read queries.

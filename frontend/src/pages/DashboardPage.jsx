@@ -6,6 +6,7 @@ import {
 import { Filter, ExternalLink } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useLookupData } from '../hooks/useLookupData';
 import { NetMovementModal } from '../components/NetMovementModal';
 import { StatusBadge } from '../components/StatusBadge';
 
@@ -23,8 +24,7 @@ function defaultEndDate() {
 
 export function DashboardPage() {
   const { user } = useAuth();
-  const [bases, setBases] = useState([]);
-  const [equipmentTypes, setEquipmentTypes] = useState([]);
+  const { bases, equipmentTypes } = useLookupData();
   const [filters, setFilters] = useState({
     baseId: user?.role === 'ADMIN' ? '' : (user?.baseId || ''),
     equipmentTypeId: '',
@@ -40,15 +40,6 @@ export function DashboardPage() {
   const [movementModalOpen, setMovementModalOpen] = useState(false);
   const [movementData, setMovementData] = useState(null);
   const [movementLoading, setMovementLoading] = useState(false);
-
-  useEffect(() => {
-    Promise.all([api.get('/bases'), api.get('/equipment-types')])
-      .then(([bRes, eRes]) => {
-        setBases(bRes.data.data || []);
-        setEquipmentTypes(eRes.data.data || []);
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     const fetchDashboard = async () => {

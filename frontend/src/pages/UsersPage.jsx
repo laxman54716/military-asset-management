@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { UserPlus, CheckCircle2, AlertCircle } from 'lucide-react';
+import { UserPlus } from 'lucide-react';
 import api from '../services/api';
 import { StatusBadge } from '../components/StatusBadge';
+import { FeedbackBanner } from '../components/FeedbackBanner';
 
 export function UsersPage() {
   const [users, setUsers] = useState([]);
@@ -74,16 +75,7 @@ export function UsersPage() {
         <p className="text-xs text-[#475569]">Provision role-scoped accounts and manage base assignments.</p>
       </div>
 
-      {feedback.message && (
-        <div className={`p-3 border rounded text-xs flex items-center gap-2 ${
-          feedback.type === 'success'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-            : 'bg-red-50 border-red-200 text-red-800'
-        }`}>
-          {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-          <span>{feedback.message}</span>
-        </div>
-      )}
+      <FeedbackBanner feedback={feedback} />
 
       <form onSubmit={handleCreateUser} className="bg-white border border-slate-200 rounded-md p-5 space-y-4">
         <div className="flex items-center gap-2 text-sm font-semibold text-[#17243A]">

@@ -6,11 +6,11 @@
 ## 2. Assumptions & Limitations
 - Uses fictional base codes (`NLB-01`, `SLB-02`, `WLB-03`), fictional personnel names, and generic administrative equipment categories (`Vehicles`, `Weapons`, `Ammunition`, `Communication Equipment`, `General Equipment`).
 - No operational military targeting, weapon deployment, or combat functionality is implemented.
-- **Deployment Status:** Currently verified and running locally on Docker MySQL 8 (`localhost:3308`), Spring Boot (`localhost:8081`), and Vite React (`localhost:5175`). Cloud deployment (Vercel/Render/Managed MySQL) requires your hosting account credentials.
+- **Deployment Status:** Verified running locally on Docker MySQL 8 (`localhost:3308`), Spring Boot (`localhost:8081`), and Vite React (`localhost:5175`). Cloud deployment requires external hosting credentials.
 
 ## 3. Technology Stack & Justification
 - **Java 17 + Spring Boot 3.2.5:** Strongly typed, transactionally reliable REST APIs with Spring Security, Data JPA, and Bean Validation.
-- **MySQL 8.0 + Flyway:** ACID-compliant relational persistence with versioned schema and seed migrations (`V1`–`V2`).
+- **MySQL 8.0 + Flyway:** ACID-compliant relational persistence with versioned migrations (`V1`–`V4`).
 - **React 19 (JavaScript ES6+) + Vite + Tailwind CSS v4 + Recharts:** Responsive enterprise UI with fast HMR, clean data tables, and interactive dashboard charts.
 
 ## 4. System Architecture
@@ -22,11 +22,12 @@
 ```
 
 ## 5. Database Schema & Relationships
-9 normalized tables (`V1__init_schema.sql`):
+10 normalized tables (`V1__init_schema.sql`, `V4__token_blacklist.sql`):
 - `bases` (1) <--- (*) `users`
 - `bases` + `equipment_types` ---> `inventory_balances` (`UNIQUE(base_id, equipment_type_id)`)
 - `purchases`, `transfers` (`source_base_id`, `destination_base_id`), `assignments`, `expenditures`
 - `audit_logs` referencing `users` and `bases`
+- `token_blacklist` storing SHA-256 hashes of revoked JWTs on logout
 
 ## 6. Inventory Accounting Logic
 For any reporting period `[startDate, endDate]`:
@@ -37,13 +38,13 @@ For any reporting period `[startDate, endDate]`:
 - **Pending/Cancelled Transfers:** Excluded from inventory balances.
 
 ## 7. RBAC & Security
-- `ADMIN`: Global access across all bases, approvals, audit logs, and user management.
-- `BASE_COMMANDER`: Restricted strictly to their assigned `base_id`; manages assignments, expenditures, and base-scoped audit logs.
+- `ADMIN` (1 max globally): Global access across all bases, approvals, audit logs, and user management.
+- `BASE_COMMANDER` (1 max per base): Restricted strictly to their assigned `base_id`; manages assignments, expenditures, base personnel lookup, and base-scoped audit logs.
 - `LOGISTICS_OFFICER`: Restricted to their assigned `base_id`; records purchases and initiates/completes base transfers; denied access to assignments, expenditures, audit logs, and user management.
-- Enforced server-side via `JwtAuthenticationFilter`, `AccessControlService`, and role checks in every service method.
+- Enforced server-side via `JwtAuthenticationFilter` (with `TokenBlacklistService`), `AccessControlService`, and role checks in every service method.
 
 ## 8. API Endpoints Summary
-- `POST /api/auth/login`, `GET /api/auth/me`
+- `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
 - `GET /api/dashboard/summary`, `GET /api/dashboard/movements`, `GET /api/dashboard/recent-transactions`
 - `GET/POST /api/bases`, `GET /api/bases/{id}`
 - `GET/POST /api/equipment-types`
@@ -53,4 +54,4 @@ For any reporting period `[startDate, endDate]`:
 - `GET/POST /api/assignments`, `PUT /api/assignments/{id}`
 - `GET/POST /api/expenditures`
 - `GET /api/audit-logs`
-- `GET/POST /api/users`, `PUT /api/users/{id}`
+- `GET/POST /api/users`, `GET /api/users/by-base`, `PUT /api/users/{id}`
