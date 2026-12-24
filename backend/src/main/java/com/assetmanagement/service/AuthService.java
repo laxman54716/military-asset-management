@@ -16,6 +16,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
+
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -39,7 +41,7 @@ public class AuthService {
                     attempted != null ? attempted.getId() : null,
                     attempted != null ? attempted.getBase() : null,
                     null,
-                    "{\"email\":\"" + request.getEmail() + "\"}",
+                    auditService.toJson(Map.of("email", request.getEmail())),
                     "Failed login attempt for email " + request.getEmail(),
                     ipAddress
             );
@@ -59,7 +61,7 @@ public class AuthService {
                 user.getId(),
                 user.getBase(),
                 null,
-                "{\"role\":\"" + user.getRole().name() + "\"}",
+                auditService.toJson(Map.of("role", user.getRole().name())),
                 "User logged in successfully",
                 ipAddress
         );

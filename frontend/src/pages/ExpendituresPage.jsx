@@ -4,19 +4,21 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLookupData } from '../hooks/useLookupData';
 import { FeedbackBanner } from '../components/FeedbackBanner';
+import { getApiErrorMessage, todayIsoDate } from '../utils/formatters';
 
 export function ExpendituresPage() {
   const { user } = useAuth();
   const { bases, equipmentTypes } = useLookupData();
   const [expenditures, setExpenditures] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
 
   const [form, setForm] = useState({
     baseId: user?.baseId || '',
     equipmentTypeId: '',
     quantity: '',
-    expenditureDate: new Date().toISOString().split('T')[0],
+    expenditureDate: todayIsoDate(),
     reason: '',
   });
 
@@ -34,7 +36,7 @@ export function ExpendituresPage() {
       const res = await api.get('/expenditures', { params: { page: 0, size: 25 } });
       setExpenditures(res.data.data.content || []);
     } catch (err) {
-      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to load expenditures.' });
+      setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Failed to load expenditures.') });
     } finally {
       setLoading(false);
     }
@@ -53,6 +55,7 @@ export function ExpendituresPage() {
       return;
     }
 
+    setSubmitting(true);
     try {
       const res = await api.post('/expenditures', {
         baseId: Number(form.baseId),
@@ -65,7 +68,9 @@ export function ExpendituresPage() {
       setForm((prev) => ({ ...prev, quantity: '', reason: '' }));
       loadExpenditures();
     } catch (err) {
-      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to record expenditure.' });
+      setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Failed to record expenditure.') });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -143,8 +148,12 @@ export function ExpendituresPage() {
           </div>
         </div>
         <div className="flex justify-end">
-          <button type="submit" className="px-4 py-2 bg-[#17243A] hover:bg-[#223452] text-white text-xs font-medium rounded cursor-pointer">
-            Save Expenditure
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-4 py-2 bg-[#17243A] hover:bg-[#223452] text-white text-xs font-medium rounded cursor-pointer disabled:opacity-50"
+          >
+            {submitting ? 'Saving...' : 'Save Expenditure'}
           </button>
         </div>
       </form>

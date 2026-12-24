@@ -8,7 +8,6 @@ import com.assetmanagement.entity.Base;
 import com.assetmanagement.entity.User;
 import com.assetmanagement.enums.Role;
 import com.assetmanagement.exception.BadRequestException;
-import com.assetmanagement.exception.ForbiddenOperationException;
 import com.assetmanagement.exception.ResourceNotFoundException;
 import com.assetmanagement.repository.BaseRepository;
 import com.assetmanagement.repository.UserRepository;
@@ -18,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -32,17 +32,17 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<UserDto> getAllUsers(User currentUser) {
-        if (currentUser.getRole() != Role.ADMIN) {
-            throw new ForbiddenOperationException("Only Administrators can view all user accounts.");
-        }
+        accessControlService.assertHasAnyRole(currentUser, "Only Administrators can view all user accounts.", Role.ADMIN);
         return userRepository.findAll().stream().map(authService::toUserDto).toList();
     }
 
     @Transactional(readOnly = true)
     public List<UserDto> getUsersByBase(User currentUser, Long requestedBaseId) {
-        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.BASE_COMMANDER) {
-            throw new ForbiddenOperationException("Only Administrators or Base Commanders can view base personnel.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "Only Administrators or Base Commanders can view base personnel.",
+                Role.ADMIN, Role.BASE_COMMANDER
+        );
         Long effectiveBaseId = accessControlService.resolveEffectiveBaseId(currentUser, requestedBaseId);
         List<User> users = (effectiveBaseId != null)
                 ? userRepository.findByBaseIdAndActiveTrueOrderByFullNameAsc(effectiveBaseId)
@@ -52,9 +52,7 @@ public class UserService {
 
     @Transactional
     public UserDto createUser(User currentUser, UserCreateRequest req, String ipAddress) {
-        if (currentUser.getRole() != Role.ADMIN) {
-            throw new ForbiddenOperationException("Only Administrators can create user accounts.");
-        }
+        accessControlService.assertHasAnyRole(currentUser, "Only Administrators can create user accounts.", Role.ADMIN);
 
         String normalizedEmail = req.getEmail().trim().toLowerCase();
         validateEmailFormat(normalizedEmail, req.getRole());
@@ -92,7 +90,7 @@ public class UserService {
 
         User saved = userRepository.save(user);
         auditService.record(currentUser, "USER_CREATED", "USER", saved.getId(), assignedBase,
-                null, "{\"email\":\"" + saved.getEmail() + "\",\"role\":\"" + saved.getRole() + "\"}",
+                null, auditService.toJson(Map.of("email", saved.getEmail(), "role", saved.getRole().name())),
                 "Created user " + saved.getEmail() + " with role " + saved.getRole(), ipAddress);
 
         return authService.toUserDto(saved);
@@ -100,13 +98,11 @@ public class UserService {
 
     @Transactional
     public UserDto updateUser(User currentUser, Long userId, UserUpdateRequest req, String ipAddress) {
-        if (currentUser.getRole() != Role.ADMIN) {
-            throw new ForbiddenOperationException("Only Administrators can update user roles or status.");
-        }
+        accessControlService.assertHasAnyRole(currentUser, "Only Administrators can update user roles or status.", Role.ADMIN);
         User target = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        String oldVal = "{\"role\":\"" + target.getRole() + "\",\"active\":" + target.getActive() + "}";
+        String oldVal = auditService.toJson(Map.of("role", target.getRole().name(), "active", target.getActive()));
 
         Role targetRole = (req.getRole() != null) ? req.getRole() : target.getRole();
         Base targetBase = target.getBase();
@@ -140,7 +136,7 @@ public class UserService {
         }
 
         User saved = userRepository.save(target);
-        String newVal = "{\"role\":\"" + saved.getRole() + "\",\"active\":" + saved.getActive() + "}";
+        String newVal = auditService.toJson(Map.of("role", saved.getRole().name(), "active", saved.getActive()));
 
         auditService.record(currentUser, "USER_UPDATED", "USER", saved.getId(), saved.getBase(),
                 oldVal, newVal, "Updated user " + saved.getEmail(), ipAddress);

@@ -11,7 +11,6 @@ import com.assetmanagement.entity.User;
 import com.assetmanagement.enums.AssignmentStatus;
 import com.assetmanagement.enums.Role;
 import com.assetmanagement.exception.BadRequestException;
-import com.assetmanagement.exception.ForbiddenOperationException;
 import com.assetmanagement.exception.ResourceNotFoundException;
 import com.assetmanagement.repository.AssignmentRepository;
 import com.assetmanagement.repository.BaseRepository;
@@ -40,9 +39,11 @@ public class AssignmentService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AssignmentDto createAssignment(User currentUser, AssignmentRequest req, String ipAddress) {
-        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.BASE_COMMANDER) {
-            throw new ForbiddenOperationException("Only Administrators or Base Commanders can assign assets.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "Only Administrators or Base Commanders can assign assets.",
+                Role.ADMIN, Role.BASE_COMMANDER
+        );
         accessControlService.assertBaseAccess(currentUser, req.getBaseId());
 
         Base base = baseRepository.findById(req.getBaseId())
@@ -91,9 +92,11 @@ public class AssignmentService {
 
     @Transactional
     public AssignmentDto updateAssignment(User currentUser, Long id, AssignmentUpdateRequest req, String ipAddress) {
-        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.BASE_COMMANDER) {
-            throw new ForbiddenOperationException("Only Administrators or Base Commanders can update assignments.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "Only Administrators or Base Commanders can update assignments.",
+                Role.ADMIN, Role.BASE_COMMANDER
+        );
         Assignment assignment = assignmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found"));
         accessControlService.assertBaseAccess(currentUser, assignment.getBase().getId());
@@ -108,13 +111,19 @@ public class AssignmentService {
             throw new BadRequestException("Return date cannot be earlier than assignment date.");
         }
 
-        String oldVal = "{\"status\":\"" + assignment.getStatus() + "\",\"returnDate\":\"" + assignment.getReturnDate() + "\"}";
+        String oldVal = auditService.toJson(Map.of(
+                "status", assignment.getStatus().name(),
+                "returnDate", String.valueOf(assignment.getReturnDate())
+        ));
 
         assignment.setStatus(AssignmentStatus.RETURNED);
         assignment.setReturnDate(req.getReturnDate() != null ? req.getReturnDate() : LocalDate.now());
 
         Assignment saved = assignmentRepository.save(assignment);
-        String newVal = "{\"status\":\"" + saved.getStatus() + "\",\"returnDate\":\"" + saved.getReturnDate() + "\"}";
+        String newVal = auditService.toJson(Map.of(
+                "status", saved.getStatus().name(),
+                "returnDate", String.valueOf(saved.getReturnDate())
+        ));
 
         auditService.record(
                 currentUser,
@@ -139,9 +148,11 @@ public class AssignmentService {
             AssignmentStatus status,
             Pageable pageable
     ) {
-        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.BASE_COMMANDER) {
-            throw new ForbiddenOperationException("Only Administrators or Base Commanders can view assignments.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "Only Administrators or Base Commanders can view assignments.",
+                Role.ADMIN, Role.BASE_COMMANDER
+        );
         Long effectiveBaseId = accessControlService.resolveEffectiveBaseId(currentUser, requestedBaseId);
         return assignmentRepository.findFiltered(effectiveBaseId, equipmentTypeId, status, pageable)
                 .map(this::toDto);

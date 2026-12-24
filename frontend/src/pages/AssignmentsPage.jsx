@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLookupData } from '../hooks/useLookupData';
 import { StatusBadge } from '../components/StatusBadge';
 import { FeedbackBanner } from '../components/FeedbackBanner';
+import { getApiErrorMessage, todayIsoDate } from '../utils/formatters';
 
 export function AssignmentsPage() {
   const { user } = useAuth();
@@ -12,6 +13,7 @@ export function AssignmentsPage() {
   const [basePersonnel, setBasePersonnel] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
 
   const [form, setForm] = useState({
@@ -19,7 +21,7 @@ export function AssignmentsPage() {
     equipmentTypeId: '',
     personnelName: '',
     quantity: '',
-    assignmentDate: new Date().toISOString().split('T')[0],
+    assignmentDate: todayIsoDate(),
   });
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export function AssignmentsPage() {
       const res = await api.get('/assignments', { params: { page: 0, size: 25 } });
       setAssignments(res.data.data.content || []);
     } catch (err) {
-      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to load assignments.' });
+      setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Failed to load assignments.') });
     } finally {
       setLoading(false);
     }
@@ -72,6 +74,7 @@ export function AssignmentsPage() {
       return;
     }
 
+    setSubmitting(true);
     try {
       const res = await api.post('/assignments', {
         baseId: Number(form.baseId),
@@ -81,10 +84,16 @@ export function AssignmentsPage() {
         assignmentDate: form.assignmentDate,
       });
       setFeedback({ type: 'success', message: `Assignment ${res.data.data.assignmentReference} recorded.` });
-      setForm((prev) => ({ ...prev, personnelName: '', quantity: '' }));
+      setForm((prev) => ({
+        ...prev,
+        personnelName: prev.personnelName || basePersonnel[0]?.fullName || '',
+        quantity: '',
+      }));
       loadAssignments();
     } catch (err) {
-      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to create assignment.' });
+      setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Failed to create assignment.') });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -93,12 +102,12 @@ export function AssignmentsPage() {
     try {
       await api.put(`/assignments/${id}`, {
         status: 'RETURNED',
-        returnDate: new Date().toISOString().split('T')[0],
+        returnDate: todayIsoDate(),
       });
       setFeedback({ type: 'success', message: 'Asset marked as RETURNED.' });
       loadAssignments();
     } catch (err) {
-      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to update assignment.' });
+      setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Failed to update assignment.') });
     }
   };
 
@@ -184,8 +193,12 @@ export function AssignmentsPage() {
           </div>
         </div>
         <div className="flex justify-end">
-          <button type="submit" className="px-4 py-2 bg-[#17243A] hover:bg-[#223452] text-white text-xs font-medium rounded cursor-pointer">
-            Record Assignment
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-4 py-2 bg-[#17243A] hover:bg-[#223452] text-white text-xs font-medium rounded cursor-pointer disabled:opacity-50"
+          >
+            {submitting ? 'Recording...' : 'Record Assignment'}
           </button>
         </div>
       </form>

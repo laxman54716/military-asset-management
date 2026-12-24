@@ -5,8 +5,8 @@ import com.assetmanagement.entity.AuditLog;
 import com.assetmanagement.entity.Base;
 import com.assetmanagement.entity.User;
 import com.assetmanagement.enums.Role;
-import com.assetmanagement.exception.ForbiddenOperationException;
 import com.assetmanagement.repository.AuditLogRepository;
+import com.assetmanagement.service.AccessControlService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,6 +23,7 @@ public class AuditService {
 
     private final AuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
+    private final AccessControlService accessControlService;
 
     public String toJson(Object value) {
         if (value == null) return null;
@@ -62,20 +63,12 @@ public class AuditService {
 
     @Transactional(readOnly = true)
     public Page<AuditLogDto> getAuditLogs(User currentUser, Long baseId, String action, String entityType, Pageable pageable) {
-        if (currentUser.getRole() == Role.LOGISTICS_OFFICER) {
-            throw new ForbiddenOperationException("Logistics Officers are not authorized to view system audit logs.");
-        }
-
-        Long effectiveBaseId = baseId;
-        if (currentUser.getRole() == Role.BASE_COMMANDER) {
-            if (currentUser.getBase() == null) {
-                throw new ForbiddenOperationException("Base Commander has no assigned base.");
-            }
-            if (baseId != null && !baseId.equals(currentUser.getBase().getId())) {
-                throw new ForbiddenOperationException("You can only view audit logs for your assigned base.");
-            }
-            effectiveBaseId = currentUser.getBase().getId();
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "Logistics Officers are not authorized to view system audit logs.",
+                Role.ADMIN, Role.BASE_COMMANDER
+        );
+        Long effectiveBaseId = accessControlService.resolveEffectiveBaseId(currentUser, baseId);
 
         String normalizedAction = (action != null && !action.isBlank()) ? action.trim() : null;
         String normalizedEntity = (entityType != null && !entityType.isBlank()) ? entityType.trim() : null;

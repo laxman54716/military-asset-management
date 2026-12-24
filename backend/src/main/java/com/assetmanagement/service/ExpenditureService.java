@@ -9,7 +9,6 @@ import com.assetmanagement.entity.Expenditure;
 import com.assetmanagement.entity.User;
 import com.assetmanagement.enums.Role;
 import com.assetmanagement.exception.BadRequestException;
-import com.assetmanagement.exception.ForbiddenOperationException;
 import com.assetmanagement.exception.ResourceNotFoundException;
 import com.assetmanagement.repository.BaseRepository;
 import com.assetmanagement.repository.EquipmentTypeRepository;
@@ -38,9 +37,11 @@ public class ExpenditureService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ExpenditureDto recordExpenditure(User currentUser, ExpenditureRequest req, String ipAddress) {
-        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.BASE_COMMANDER) {
-            throw new ForbiddenOperationException("Only Administrators or Base Commanders can record expenditures.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "Only Administrators or Base Commanders can record expenditures.",
+                Role.ADMIN, Role.BASE_COMMANDER
+        );
         accessControlService.assertBaseAccess(currentUser, req.getBaseId());
 
         Base base = baseRepository.findById(req.getBaseId())
@@ -94,9 +95,11 @@ public class ExpenditureService {
             LocalDate endDate,
             Pageable pageable
     ) {
-        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.BASE_COMMANDER) {
-            throw new ForbiddenOperationException("Only Administrators or Base Commanders can view expenditures.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "Only Administrators or Base Commanders can view expenditures.",
+                Role.ADMIN, Role.BASE_COMMANDER
+        );
         Long effectiveBaseId = accessControlService.resolveEffectiveBaseId(currentUser, requestedBaseId);
         return expenditureRepository.findFiltered(effectiveBaseId, equipmentTypeId, startDate, endDate, pageable)
                 .map(this::toDto);

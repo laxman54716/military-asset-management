@@ -8,7 +8,6 @@ import com.assetmanagement.entity.EquipmentType;
 import com.assetmanagement.entity.Purchase;
 import com.assetmanagement.entity.User;
 import com.assetmanagement.enums.Role;
-import com.assetmanagement.exception.ForbiddenOperationException;
 import com.assetmanagement.exception.ResourceNotFoundException;
 import com.assetmanagement.repository.BaseRepository;
 import com.assetmanagement.repository.EquipmentTypeRepository;

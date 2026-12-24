@@ -38,9 +38,11 @@ public class TransferService {
 
     @Transactional
     public TransferDto initiateTransfer(User currentUser, TransferRequest req, String ipAddress) {
-        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.LOGISTICS_OFFICER) {
-            throw new ForbiddenOperationException("Only Administrators or Logistics Officers can initiate transfers.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "Only Administrators or Logistics Officers can initiate transfers.",
+                Role.ADMIN, Role.LOGISTICS_OFFICER
+        );
         if (req.getSourceBaseId().equals(req.getDestinationBaseId())) {
             throw new BadRequestException("Source base and destination base cannot be identical.");
         }
@@ -90,9 +92,11 @@ public class TransferService {
 
     @Transactional
     public TransferDto approveTransfer(User currentUser, Long transferId, String ipAddress) {
-        if (currentUser.getRole() != Role.ADMIN) {
-            throw new ForbiddenOperationException("Only Administrators can approve transfers.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "Only Administrators can approve transfers.",
+                Role.ADMIN
+        );
         Transfer transfer = transferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transfer not found"));
 
@@ -121,9 +125,11 @@ public class TransferService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TransferDto completeTransfer(User currentUser, Long transferId, String ipAddress) {
-        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.LOGISTICS_OFFICER) {
-            throw new ForbiddenOperationException("You do not have permission to complete transfers.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "You do not have permission to complete transfers.",
+                Role.ADMIN, Role.LOGISTICS_OFFICER
+        );
 
         Transfer transfer = transferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transfer not found"));
@@ -174,8 +180,8 @@ public class TransferService {
                 "TRANSFER",
                 saved.getId(),
                 saved.getSourceBase(),
-                "{\"status\":\"" + oldStatus + "\"}",
-                "{\"status\":\"COMPLETED\",\"qty\":" + saved.getQuantity() + "}",
+                auditService.toJson(Map.of("status", oldStatus)),
+                auditService.toJson(Map.of("status", "COMPLETED", "qty", saved.getQuantity())),
                 "Completed transfer " + saved.getTransferReference() + " (" + saved.getSourceBase().getBaseCode() + " -> " + saved.getDestinationBase().getBaseCode() + ")",
                 ipAddress
         );
@@ -185,9 +191,11 @@ public class TransferService {
 
     @Transactional
     public TransferDto cancelTransfer(User currentUser, Long transferId, String ipAddress) {
-        if (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.LOGISTICS_OFFICER) {
-            throw new ForbiddenOperationException("You do not have permission to cancel transfers.");
-        }
+        accessControlService.assertHasAnyRole(
+                currentUser,
+                "You do not have permission to cancel transfers.",
+                Role.ADMIN, Role.LOGISTICS_OFFICER
+        );
         Transfer transfer = transferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transfer not found"));
 
@@ -212,8 +220,8 @@ public class TransferService {
                 "TRANSFER",
                 saved.getId(),
                 saved.getSourceBase(),
-                "{\"status\":\"" + oldStatus + "\"}",
-                "{\"status\":\"CANCELLED\"}",
+                auditService.toJson(Map.of("status", oldStatus)),
+                auditService.toJson(Map.of("status", "CANCELLED")),
                 "Cancelled transfer " + saved.getTransferReference(),
                 ipAddress
         );

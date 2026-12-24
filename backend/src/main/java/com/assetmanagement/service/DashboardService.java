@@ -18,6 +18,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class DashboardService {
 
+    private static final int DEFAULT_LOOKBACK_DAYS = 30;
+
     private final InventoryAccountingService accountingService;
     private final AccessControlService accessControlService;
     private final PurchaseRepository purchaseRepository;
@@ -35,7 +37,7 @@ public class DashboardService {
             LocalDate startDate,
             LocalDate endDate
     ) {
-        LocalDate effectiveStart = (startDate != null) ? startDate : LocalDate.now().minusDays(30);
+        LocalDate effectiveStart = (startDate != null) ? startDate : LocalDate.now().minusDays(DEFAULT_LOOKBACK_DAYS);
         LocalDate effectiveEnd = (endDate != null) ? endDate : LocalDate.now();
         Long effectiveBaseId = accessControlService.resolveEffectiveBaseId(currentUser, requestedBaseId);
 
@@ -113,7 +115,7 @@ public class DashboardService {
             LocalDate startDate,
             LocalDate endDate
     ) {
-        LocalDate effectiveStart = (startDate != null) ? startDate : LocalDate.now().minusDays(30);
+        LocalDate effectiveStart = (startDate != null) ? startDate : LocalDate.now().minusDays(DEFAULT_LOOKBACK_DAYS);
         LocalDate effectiveEnd = (endDate != null) ? endDate : LocalDate.now();
         Long effectiveBaseId = accessControlService.resolveEffectiveBaseId(currentUser, requestedBaseId);
 
