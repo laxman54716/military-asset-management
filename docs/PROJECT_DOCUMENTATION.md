@@ -6,7 +6,7 @@
 ## 2. Assumptions & Limitations
 - Uses fictional base codes (`NLB-01`, `SLB-02`, `WLB-03`), fictional personnel names, and generic administrative equipment categories (`Vehicles`, `Weapons`, `Ammunition`, `Communication Equipment`, `General Equipment`).
 - No operational military targeting, weapon deployment, or combat functionality is implemented.
-- **Deployment Status:** Verified running locally on Docker MySQL 8 (`localhost:3308`), Spring Boot (`localhost:8081`), and Vite React (`localhost:5175`). Cloud deployment requires external hosting credentials.
+- **Deployment Status:** Live cloud deployment verified on Vercel (Frontend: `https://military-asset-management-frontend-six.vercel.app`), Render (Backend: `https://military-asset-management-7a34.onrender.com`, Health: `/actuator/health`), and Aiven Managed MySQL 8. Also verified locally via Docker MySQL 8 (`localhost:3308`), Spring Boot (`localhost:8081`), and Vite React (`localhost:5175`).
 
 ## 3. Technology Stack & Justification
 - **Java 17 + Spring Boot 3.2.5:** Strongly typed, transactionally reliable REST APIs with Spring Security, Data JPA, and Bean Validation.
